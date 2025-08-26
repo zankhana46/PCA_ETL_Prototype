@@ -1,0 +1,33 @@
+env: prod
+
+storage:
+  base_path: "s3://jio-data"          # or "hdfs:///data"
+  bronze:   "delta/bronze/tower_logs"
+  silver:   "delta/silver/clean_signals"
+  gold:     "delta/gold/pca_features"
+  checkpoints: "delta/checkpoints"
+
+kafka:
+  bootstrap_servers: "kafka-1:9092,kafka-2:9092"
+  topic: "telco.tower.logs"
+  startingOffsets: "latest"           # or "earliest"
+  maxOffsetsPerTrigger: 200000
+
+schema:
+  rsrp_min: -140
+  rsrp_max: -44
+  required_cols: ["timestamp","region","tower_id","device_id","rsrp","rsrq","freq_mhz","pci"]
+
+pca:
+  k_components: 50
+  use_svd: false                      # true => jobs/gold_pca_svd.py
+
+spark:
+  shuffle_partitions: 800
+  dynamic_allocation: true
+  executor_memory: "8g"
+  executor_cores: 4
+  driver_memory: "8g"
+
+airflow:
+  schedule: "0 2 * * *"              # daily 2 AM UTC

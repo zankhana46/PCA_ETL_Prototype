@@ -1,0 +1,39 @@
+I used Delta Lake (usually just “Delta”) as the table/storage format for your data lake.
+
+Why Delta instead of plain Parquet/CSV?
+
+ACID transactions: safe concurrent reads/writes, no half-written files.
+
+Schema evolution: add columns without breaking readers (autoMerge).
+
+Time travel: query older table versions for audits/rollback.
+
+Efficient upserts/merges: useful for late-arriving data and de-dups.
+
+Faster reads: data skipping + file compaction options.
+
+Streaming-native: exactly-once semantics with Structured Streaming.
+
+In the code, anywhere you see .format("delta") + partitioning (e.g., by ingest_date, region), that’s writing to Delta tables on your object store/HDFS.
+
+
+
+1) Bronze (ingest)
+
+bronze_ingest_kafka.py: Structured Streaming from Kafka → parse JSON → write raw rows to Delta (partitioned by date/region).
+
+Rationale: append-only, high-throughput ingest with exactly-once durability.
+
+2) Silver (transform)
+
+silver_transform.py: Batch job over Bronze → cleanse (ranges, nulls, de-dupe), engineer features (cyclic hour, rolling stats), write clean table to Delta (partitioned).
+
+3) Gold (PCA features)
+
+gold_pca_ml.py: Batch Spark ML pipeline (VectorAssembler → StandardScaler → PCA) → store pca_features vector to Delta.
+
+gold_pca_svd.py: Alternative batch approach using distributed SVD, useful for very wide feature matrices.
+
+4) Orchestration
+
+Airflow DAG chains Bronze → Silver → Gold nightly; you can add a data-quality gate in between.
